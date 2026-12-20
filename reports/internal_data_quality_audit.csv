@@ -1,0 +1,9 @@
+Metric,Count
+Training movies,16004
+Nonpositive budget,6456
+Missing/invalid release date,62
+Zero runtime,279
+Missing production companies,735
+Revenue at most 100,270
+Revenue at most 100 and positive budget,145
+Revenue exactly 1,39

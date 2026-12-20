@@ -9,6 +9,15 @@ An end-to-end retrospective movie revenue prediction project focused on data qua
 - **Tools:** Python, pandas, NumPy, scikit-learn, LightGBM, XGBoost, SciPy, Matplotlib and Jupyter.
 - **Evaluation:** Root Mean Squared Logarithmic Error (RMSLE); lower values indicate better performance.
 
+## Interactive Tableau Dashboard
+
+[View Movie Market & Revenue Analysis Dashboard](https://public.tableau.com/views/MovieMarketandRevenueAnalysis/MovieMarketRevenueAnalysis)
+
+The dashboard visualizes 16,004 movie records,
+covering annual revenue trends, release volume,
+genre performance, budget-revenue relationships,
+rating-revenue relationships and data quality indicators.
+
 ## Key findings
 
 - 6,456 of the training records (40.34%) have a recorded budget of zero. These values are treated as candidates for unknown budgets, rather than automatically interpreted as genuine zero-cost productions.

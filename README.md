@@ -1,102 +1,154 @@
-# Movie Revenue Prediction & Error Analysis
+# Movie Market Analysis, Revenue Prediction & Rating Classification
 
-An end-to-end retrospective movie revenue prediction project focused on data quality, feature engineering, ensemble learning, and model diagnostics. The objective is to estimate reported movie revenue from available film metadata and understand where prediction models are least reliable.
+An end-to-end data analytics and machine learning portfolio project that examines historical movie performance, estimates reported revenue, and classifies movies into High, Medium and Low rating categories. The project combines data quality assessment, feature engineering, predictive modeling, model diagnostics and an interactive Tableau dashboard.
 
-## Project overview
+> **Dataset:** 16,004 training movies · 2,287 supplied-test movies · 27 original columns. All experiments use the original dataset; no external datasets are added.
 
-- **Data:** 16,004 training movies and 2,287 supplied-test movies, using the original movie dataset only.
-- **Problem:** Revenue regression on highly skewed, heterogeneous movie records.
-- **Tools:** Python, pandas, NumPy, scikit-learn, LightGBM, XGBoost, SciPy, Matplotlib and Jupyter.
-- **Evaluation:** Root Mean Squared Logarithmic Error (RMSLE); lower values indicate better performance.
+## Highlights
 
-## Interactive Tableau Dashboard
+| Market analysis | Revenue regression | Rating classification |
+| --- | --- | --- |
+| 40.34% of training records have nonpositive budgets | Supplied-test RMSLE: **1.9048 → 1.8927** | Supplied-test Macro F1: **0.7637** |
+| Median reported revenue: 3.21M | Relative RMSLE reduction: **0.63%** | Accuracy: **89.64%** |
+| Median known budget: 8.00M | Budget-related and low-revenue error analysis | Macro F1 **20.14% higher** than Random Forest |
 
-[View Movie Market & Revenue Analysis Dashboard](https://public.tableau.com/views/MovieMarketandRevenueAnalysis/MovieMarketRevenueAnalysis)
+**Stack:** Python, pandas, NumPy, SciPy, scikit-learn, XGBoost, LightGBM, Matplotlib, Jupyter Notebook and Tableau.
 
-The dashboard visualizes 16,004 movie records,
-covering annual revenue trends, release volume,
-genre performance, budget-revenue relationships,
-rating-revenue relationships and data quality indicators.
+## 1. Interactive Tableau dashboard
 
-## Key findings
+[**Open Movie Market & Revenue Analysis on Tableau Public**](https://public.tableau.com/views/MovieMarketandRevenueAnalysis/MovieMarketRevenueAnalysis)
 
-- 6,456 of the training records (40.34%) have a recorded budget of zero. These values are treated as candidates for unknown budgets, rather than automatically interpreted as genuine zero-cost productions.
-- 270 training movies (1.69%) have recorded revenue of 100 or less, forming a small but particularly difficult prediction subgroup.
-- Internal budget and release-year imputation, missingness indicators and residual correction improved overall RMSLE in the reference validation experiments.
-- Very-low-revenue cases remained difficult after optimization. No extreme revenue labels were deleted or rewritten to improve the metric.
+The dashboard uses the 16,004 training records to explore:
 
-## Analytical workflow
+- **Annual trends:** median reported revenue and film release counts.
+- **Genre performance:** median revenue by genre, together with sample sizes.
+- **Budget and revenue:** comparison of median budget and revenue across 12 groups of films with known budgets.
+- **Ratings and revenue:** median revenue across audience-rating bands.
+- **Data quality KPIs:** movie count, median revenue and unknown-budget rate.
 
-| Stage | Approach |
+The market analysis uses medians to reduce sensitivity to extreme values. Films can belong to several genres, so genre counts are not additive. Recent release years may have incomplete coverage. Budget and revenue are displayed in the source dataset's monetary units.
+
+## 2. Data preparation and modeling workflow
+
+| Stage | Methods |
 | --- | --- |
-| Data quality | Check missingness, zero budgets, release information, identifier uniqueness and target distribution. |
-| Feature engineering | Transform numerical variables; construct categorical, text and related-movie features; estimate missing budget and year from existing metadata. |
-| Baseline | Train a LightGBM/XGBoost-based revenue ensemble on log-transformed revenue. |
-| Validation | Compare models on two 80/20 training-data splits (seeds 42 and 137); use out-of-fold predictions to train residual and ensemble models. |
-| Error diagnosis | Compare RMSLE by recorded budget status and actual revenue range, including extreme low-revenue cases. |
-| Optimization | Evaluate multi-stage hurdle models, stacking, categorical enhancement, TF-IDF residual modeling, internal imputation and probability calibration. |
-| Final evaluation | Freeze the imputation-plus-residual candidate, retrain using all training records, and assess the supplied test file. |
+| Data quality assessment | Missing-value checks, identifier uniqueness, invalid release dates, zero budgets and extreme recorded revenues |
+| Exploratory analysis | Distributions, group summaries, annual and genre comparisons, budget and audience-engagement relationships |
+| Feature engineering | Date extraction; numerical log transformations; category frequencies and multi-label indicators; text features; similarity-based historical revenue features using nearest neighbors |
+| Internal imputation | Gradient-boosting regression to estimate unknown budgets and release years from existing metadata; retain missingness indicators and original source values |
+| Revenue regression | XGBoost and LightGBM-based ensemble, budget-specific models, low-revenue hurdle models, stacking, TF-IDF and out-of-fold residual correction |
+| Rating classification | Random Forest, XGBoost, LightGBM, probability-based soft voting and class-specific decision weights |
+| Evaluation | RMSLE for regression; accuracy, Macro F1, precision, recall and confusion matrices for classification |
+| Interpretation | Group-level error diagnosis, representative XGBoost feature gain and Tableau dashboard outputs |
 
-## Model performance
+The original training data is split into fitting and validation subsets (80/20, stratified by rating). Exploratory regression experiments use seeds 42 and 137. Learned transformations and out-of-fold residual models use fitting data rather than outer validation targets. Final configurations are fixed from validation results before scoring their predictions on the supplied test labels.
 
-The final model was selected using training-data validation experiments rather than by selecting the lowest supplied-test score. The following results are from a reference full-data execution of the frozen configuration (rounded to four decimals).
+## 3. Revenue prediction
 
-| Supplied-test metric | Original ensemble | Imputation + residual |
+### Data quality and error diagnosis
+
+- **6,456 (40.34%)** training movies have nonpositive recorded budgets; these are treated as unknown-budget candidates, not necessarily zero-cost productions.
+- **270 (1.69%)** training movies have recorded revenue of 100 or less. These records are retained rather than deleted or relabeled.
+- In the seed-42 original validation experiment, the zero-budget group RMSLE was **2.2401**, compared with **1.4372** for the known-budget group. Zero-budget records contributed approximately 62.18% of total squared log error.
+
+![Prediction error by budget status and revenue range](figures/baseline_error_analysis.png)
+
+### Validation and model selection
+
+The imputation-plus-residual configuration was selected from the exploratory validation comparisons. Additional hurdle and probability-calibration experiments were retained for analysis rather than assumed to improve the model.
+
+| Model | Seed 42 RMSLE | Seed 137 RMSLE |
 | --- | ---: | ---: |
-| Overall RMSLE | 1.9065 | **1.8974** |
-| Zero-budget subgroup RMSLE | 2.3157 | **2.3076** |
-| Revenue ≤ 100 subgroup RMSLE | **7.0206** | 7.0806 |
+| Original ensemble | 1.8048 | 1.7458 |
+| Internal imputation ensemble | 1.8032 | 1.7380 |
+| **Imputation + residual** | **1.7904** | **1.7318** |
 
-The overall supplied-test RMSLE decreased by approximately **0.47%** relative to the original ensemble. The very-low-revenue subgroup did not improve. The exploratory target of 1.70 was not reached.
+![Residual and hurdle validation comparisons](figures/final_residual_calibration_comparison.png)
 
-![Final supplied-test comparison](figures/final_supplied_test_comparison.png)
+### Supplied-test performance
 
-## Model diagnostics
+| Metric — lower is better | Original ensemble | Imputation + residual |
+| --- | ---: | ---: |
+| Overall RMSLE | 1.9048 | **1.8927** |
+| Zero-budget subgroup RMSLE | 2.3101 | **2.3024** |
+| Revenue ≤ 100 subgroup RMSLE | 7.0358 | **7.0268** |
 
-### Error concentration by budget status and revenue range
+Overall RMSLE decreased by approximately **0.63%** relative to the original ensemble. The improvement is modest, and the smallest-revenue group remains particularly difficult to predict. The exploratory RMSLE target of 1.70 was not reached.
 
-![Baseline error analysis](figures/baseline_error_analysis.png)
+![Final revenue regression performance on the supplied test set](figures/final_supplied_test_comparison.png)
 
-### Effect of internal feature imputation
+## 4. Movie rating classification
 
-![Internal imputation comparison](figures/ensemble_internal_imputation.png)
+The original rating task uses three imbalanced classes: Medium (83.45% of training records), Low (11.88%) and High (4.66%). Macro F1 evaluates the classes equally, providing a more informative comparison than accuracy alone.
 
-### Validation experiments
+Random Forest is the baseline classifier. XGBoost and LightGBM predictions are combined using equal-weight soft voting. The final decision applies fixed class-specific weights to the combined probabilities before choosing the predicted class: High = 1.80, Low = 1.35, Medium = 1.00.
 
-![Model comparison](figures/model_comparison.png)
+### Validation performance
 
-![Residual and hurdle comparison](figures/final_residual_calibration_comparison.png)
+| Model | Accuracy | Macro F1 |
+| --- | ---: | ---: |
+| Random Forest | 0.8903 | 0.6722 |
+| XGBoost | 0.8982 | 0.7510 |
+| LightGBM | 0.9013 | 0.7544 |
+| Soft Voting | **0.9022** | 0.7558 |
+| **Weighted Soft Voting** | 0.9000 | **0.7701** |
 
-Additional figures include [low-revenue error comparisons](figures/low_revenue_error_comparison.png) and [probability calibration diagnostics](figures/tiny_probability_calibration.png).
+![Classification validation comparison by Macro F1](figures/classification_comparison.png)
 
-## Project structure
+The weighted decision rule improves validation recall for High from **59.1% to 69.8%** and for Low from **58.8% to 65.9%**, at the cost of a small decrease in overall accuracy relative to unweighted soft voting.
+
+![Row-normalized validation confusion matrices for soft voting and weighted soft voting](figures/rating_confusion_matrix.png)
+
+### Supplied-test performance
+
+| Model | Accuracy | Macro F1 |
+| --- | ---: | ---: |
+| Random Forest | 0.8846 | 0.6357 |
+| XGBoost | **0.8977** | 0.7418 |
+| LightGBM | 0.8955 | 0.7429 |
+| Soft Voting | 0.8964 | 0.7415 |
+| **Weighted Soft Voting** | 0.8964 | **0.7637** |
+
+The selected classifier achieves **89.64% accuracy** and **0.7637 Macro F1** on the supplied test set. Macro F1 is approximately **20.14%** higher than the Random Forest baseline and **2.80%** higher than the strongest standalone classifier (LightGBM) in this comparison.
+
+## 5. Feature importance and business insights
+
+Representative XGBoost regression and classification models were used to compare normalized split gain across their input features.
+
+![Revenue and rating feature importance comparison](figures/feature_importance.png)
+
+- **Revenue prediction:** recorded budget, log budget and audience vote counts are prominent predictive features. The missing-budget error analysis supports prioritizing budget data quality.
+- **Rating classification:** average audience ratings, smoothed ratings, vote counts and genre indicators are useful in distinguishing the rating classes.
+- **Model limitations:** gain-based importance describes model behavior, not causal effects; correlated features (such as budget and log budget) must not be treated as independent drivers.
+
+## 6. Project structure and reproducibility
 
 ```text
 Movie-revenue-prediction/
 ├── README.md
 ├── requirements.txt
-├── figures/              # Aggregate visualizations
-├── reports/              # Aggregate evaluation tables
-└── notebooks/            # Analysis notebook (local research workflow)
+├── notebooks/
+│   ├── movie_revenue_analysis.ipynb  # Regression, classification and diagnostics
+│   └── movie_market_analysis.ipynb   # Market analysis and Tableau data preparation
+├── figures/                          # Aggregate model visualizations
+└── reports/                          # Aggregate results and Tableau data
+    └── tableau_market/
 ```
 
-Selected reports:
+[Revenue and rating analysis notebook](notebooks/movie_revenue_analysis.ipynb) · [Movie market analysis notebook](notebooks/movie_market_analysis.ipynb)
 
-- [Data quality audit](reports/internal_data_quality_audit.csv)
-- [Budget group error](reports/baseline_budget_error.csv)
-- [Revenue group error](reports/baseline_revenue_error.csv)
-- [Model performance](reports/model_performance.csv)
-- [Imputation comparison](reports/ensemble_imputation_scores.csv)
-- [Residual and hurdle comparison](reports/final_residual_calibration_scores.csv)
-- [Final supplied-test performance](reports/final_supplied_test_performance.csv)
+To reproduce the analysis in the original local project:
 
-## Local execution
+1. Install the packages listed in `requirements.txt`: `python -m pip install -r requirements.txt`.
+2. Place the original authorized training and test files at `data/train.csv` and `data/test.csv`.
+3. Make the original baseline module available at the project root, under the filename expected by the revenue notebook (`z5639905.py` or `original.py`).
+4. Open the notebooks in Jupyter or VS Code and run them in order. They export aggregate reports, PNG charts and the Tableau data tables.
 
-The consolidated analysis notebook is designed to run from the original local project with the supplied training and test CSV files and the local baseline Python module. Install the dependencies in a Python environment and execute the notebook in VS Code or Jupyter. The notebook exports aggregate tables and PNG visualizations to the folders above. The necessary local inputs are not included in this portfolio workflow description; numerical results may vary across library versions.
+The portfolio notebook is a local research workflow; the original inputs and baseline module may not be available in the public repository. Without authorized copies of those files, it cannot be fully rerun from the repository alone. The results above are from the recorded execution of the updated notebook.
 
-## Limitations and implications
+## 7. Limitations
 
-- The supplied test set had already been examined during earlier development; its score must not be interpreted as an independent, previously unseen benchmark.
-- This is retrospective modeling. Some available metadata may not exist before a movie is released, so results should not be presented as a validated pre-release forecasting system.
-- Extremely low recorded revenues and unknown budgets may reflect reporting or data-quality issues. Further investigation is necessary to determine their causes.
-- Results indicate only modest improvement in the overall regression metric; model uncertainty remains significant for the most difficult revenue groups.
+- The supplied test set was examined in earlier development and is **not a new, independent blind holdout**.
+- Audience ratings, popularity and vote counts may only exist after release. This is a retrospective analysis, not a validated pre-release forecasting system. If the rating label is derived from the same voting information used in the predictors, that relationship should be considered when interpreting classification performance.
+- Source-data coverage, extreme recorded revenues and unknown budgets may affect representativeness and predictive reliability. Reported revenue figures are not necessarily a complete market census.
+- The regression improvement is modest; classification improvements are relative to the evaluated baselines. Neither result establishes causation or guarantees performance on new datasets.
